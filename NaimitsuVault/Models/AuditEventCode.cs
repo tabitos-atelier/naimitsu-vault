@@ -32,8 +32,16 @@ public enum AuditEventCode
     FaviconAutoFetchChanged        = 0x3804,   // Config change × Settings × 04
 
     // ── Auth (0x4000) ────────────────────────────────────────────────────
-    AuthFailed    = 0x4000,   // Auth × Unlock × 00 (Payload = NULL)
+    AuthFailed    = 0x4000,   // Auth × Unlock × 00 (Payload = NULL): a failure tied to this vault -
+        // either after the vault was identified (e.g. its Windows Hello key does not belong to this PC),
+        // or a lock-screen failure while it is the only registered vault. Rows written before
+        // 2026-10-24 may carry a {"pre_auth":true} Payload; they are shown as recorded, because how
+        // many vaults existed then is unknown.
     AuthSucceeded = 0x4001,   // Auth × Unlock × 01, records successful vault authentication
+    AuthFailedBeforeUnlock = 0x4002,   // Auth × Unlock × 02 (Payload = NULL): a lock-screen failure
+        // (a password matching no vault, Windows Hello retries exhausted) while two or more vaults are
+        // registered. Which vault it targeted cannot be known - the same master password may open
+        // several vaults - so it is written to whichever vault is unlocked next.
 
     // ── Save (0x5000) ────────────────────────────────────────────────────
     SecretSaved             = 0x5100,   // Save × Secret × 00

@@ -15,7 +15,6 @@ namespace NaimitsuVault.Services;
 public class AuditLogService(
     AuditLogRepository repo,
     ICryptoService crypto,
-    ISecurityContext session,
     SecretRepository secretsRepo,
     StoredFileRepository filesRepo) : IAuditLogService
 {
@@ -50,28 +49,27 @@ public class AuditLogService(
     }
 
     /// <summary>
-    /// Writes the failure count accumulated in memory before unlock back to the vault DB.
-    /// Call this right after EnterVaultCoreAsync completes vault entry (when session.FailedLoginAttempts > 0).
+    /// Writes the failure count accumulated in memory before unlock back to the vault DB (no Payload).
+    /// With a single registered vault the attempts can only have targeted it, so they are AuthFailed;
+    /// otherwise they are AuthFailedBeforeUnlock. Called right after vault entry completes.
     /// </summary>
-    public async Task FlushPreAuthFailuresAsync(int count, CancellationToken ct = default)
+    public async Task FlushPreAuthFailuresAsync(int count, bool vaultIdentified, CancellationToken ct = default)
     {
-        var jsonBytes = Encoding.UTF8.GetBytes("{\"pre_auth\":true}");
+        var code  = vaultIdentified ? AuditEventCode.AuthFailed : AuditEventCode.AuthFailedBeforeUnlock;
+        var level = GetEventLevel(code);
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         for (int i = 0; i < count; i++)
         {
-            // The Span from GetKey() is consumed synchronously without crossing an await.
-            var dekScope = session.GetKey();
-            var encPayload = crypto.Encrypt(jsonBytes, dekScope.Span);
             await repo.InsertAsync(new AuditLog
             {
-                EventCode  = (int)AuditEventCode.AuthFailed,
-                EventLevel = 1,
-                Payload    = encPayload,
+                EventCode  = (int)code,
+                EventLevel = level,
+                Payload    = null,
                 CreatedAt  = ts - (count - 1 - i),
             }, ct);
         }
         if (count > 0)
-            WeakReferenceMessenger.Default.Send(new AuditLogWrittenMessage(AuditEventCode.AuthFailed, 1));
+            WeakReferenceMessenger.Default.Send(new AuditLogWrittenMessage(code, level));
     }
 
     public async Task FlushPendingRestoreAuditAsync(
@@ -540,6 +538,8 @@ public class AuditLogService(
                 L("AuditLog.AuthenticationFailed"),
             AuditEventCode.AuthSucceeded =>
                 L("AuditLog.AuthenticationSuccess"),
+            AuditEventCode.AuthFailedBeforeUnlock =>
+                L("AuditLog.AuthenticationFailedBeforeUnlock"),
 
             // Save (0x5000)
             AuditEventCode.SecretSaved when payload is SecretSavedPayload =>
@@ -660,6 +660,7 @@ public class AuditLogService(
         AuditEventCode.EmergencyAccessCodeExecuted  => 2,
         AuditEventCode.PlaintextImportExecuted       => 1,
         AuditEventCode.AuthFailed                    => 1,
+        AuditEventCode.AuthFailedBeforeUnlock        => 1,
         AuditEventCode.SecretSoftDeleted             => 1,
         AuditEventCode.FileSoftDeleted                => 1,
         AuditEventCode.TimeMachineSlotDeleted        => 1,

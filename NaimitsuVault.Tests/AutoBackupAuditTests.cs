@@ -162,7 +162,7 @@ public sealed class AutoBackupAuditTests : IDisposable
     }
 
     private AuditLogService MakeAuditService()
-        => new(new AuditLogRepository(_db.Factory), null!, null!, null!, null!);
+        => new(new AuditLogRepository(_db.Factory), null!, null!, null!);
 
     private async Task<List<AuditLog>> ReadAllLogsAsync()
     {

@@ -1,7 +1,7 @@
 ﻿{
   "locale": "ja",
   "displayName": "日本語",
-  "localeVersion": 3,
+  "localeVersion": 4,
   "messages": {
     "Common": {
       "#01-01: 共通操作": {
@@ -79,7 +79,7 @@
         "AddDateField": "日付項目を追加",
         "ClearExpiry": "有効期限をクリア",
         "ExpiryAlarmNotice": "{0} 日前になるとアラームが表示されます。",
-        "OpenInBrowser": "ブラウザで開く",
+        "OpenInBrowser": "ブラウザーで開く",
         "DeleteConfirm": "削除の確認",
         "AttachedFiles": "添付ファイル",
         "AttachedFileQuarantined": "ファイルが破損しているか、改変された可能性があります。安全のためプレビューは表示しません。",
@@ -130,7 +130,7 @@
       "#01-12: システムエラー": {
         "WarningUnifiedDbIntegrityIssue": "アプリの基本データに問題（破損の可能性）が検出されました",
         "WarningVersionMismatch": "バージョン不一致",
-        "ErrorBrowserOpenFailed": "ブラウザを開けませんでした: {0}",
+        "ErrorBrowserOpenFailed": "ブラウザーを開けませんでした: {0}",
         "ErrorCaptureFailed": "スクリーンキャプチャに失敗しました。",
         "ErrorDecryptionFailed": "暗号化ファイルの解除に失敗しました。",
         "ErrorFileDataNotFound": "ファイルデータが見つかりません。",
@@ -138,7 +138,7 @@
         "ErrorPartialLoadText": "全{1}件中{0}件のデータが破損しているため、一覧に表示できませんでした。",
         "ErrorLockBlockedRunningTask": "処理が完了するまでロックできません。",
         "ErrorWriteAccessDenied": "選択したフォルダーに書き込み権限がありません。別のフォルダーを選択してください。",
-        "ErrorInvalidEncoding": "ファイルの文字コードが正しくありません。メモ帳などのテキストエディタで開き、「UTF-8」を選んで保存し直してください。"
+        "ErrorInvalidEncoding": "ファイルの文字コードが正しくありません。メモ帳などのテキストエディターで開き、「UTF-8」を選んで保存し直してください。"
       },
       "#01-13: 共通ショートカット・その他": {
         "BrowseFolder": "バックアップ先フォルダーを参照",
@@ -306,8 +306,8 @@
       }
     },
     "Viewer": {
-      "#09: ファイルビューワ": {
-        "Main": "ビューワ",
+      "#09: ファイルビューアー": {
+        "Main": "ビューアー",
         "CertSectionHeader": "証明書情報",
         "CertIssuer": "発行者",
         "CertSubject": "サブジェクト",
@@ -422,6 +422,7 @@
       "#13-02: イベント概要テンプレート": {
         "AddFileLink": "ファイル「{0}」を追加",
         "AuthenticationFailed": "認証失敗",
+        "AuthenticationFailedBeforeUnlock": "解錠前の認証失敗（どの保管庫かは特定できません）",
         "AuthenticationSuccess": "認証成功",
         "AutoPurgeExpiredFile": "期限切れのため添付ファイルを自動削除（{0}件）",
         "AutoPurgeExpiredSecret": "有効期限切れのため自動削除",

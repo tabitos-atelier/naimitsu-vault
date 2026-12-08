@@ -117,4 +117,113 @@ public sealed class WindowsHelloProfileMismatchTests
         Assert.True(session.IsUnlocked);
         Assert.Contains(auditLog.Calls, c => c.Code == AuditEventCode.AuthSucceeded);
     }
+
+    // ── TC-WH-29 ─────────────────────────────────────────────────────────
+    // Regression coverage: the Windows Hello path wrote only the pending automatic backup result after
+    // unlock - not the pre-auth failure count nor the pending RestoreExecuted. Failed password attempts
+    // made on the lock screen before a Hello unlock were therefore never recorded, and were lost at the
+    // next lock (AppSession.Lock() resets the count). All vault entry paths now share one flush step.
+
+    [Fact]
+    public async Task EnterVaultWithHello_Success_FlushesAllPendingAuditEntriesBeforeAuthSucceeded()
+    {
+        using var vaultDb   = TestDb.Create();
+        using var unifiedDb = TestUnifiedDb.Create();
+        var session = new AppSession();
+        var dpapi   = new FakeProtectedDataService();
+
+        await using (var uctx = unifiedDb.Factory.CreateDbContext())
+        {
+            var kShared = await WinHelloDbSeeder.SeedUnifiedDbForHelloAsync(uctx);
+            CryptographicOperations.ZeroMemory(kShared);
+        }
+        await using (var vctx = vaultDb.Factory.CreateDbContext())
+        {
+            var dek = await WinHelloDbSeeder.SeedWrappedDekAsync(vctx);
+            CryptographicOperations.ZeroMemory(dek);
+        }
+
+        var dummyKShared = new byte[32];
+        RandomNumberGenerator.Fill(dummyKShared);
+        session.SetKShared(dummyKShared);
+        CryptographicOperations.ZeroMemory(dummyKShared);
+
+        // Two wrong passwords on the lock screen before switching to Windows Hello
+        session.FailedLoginAttempts = 2;
+
+        var auditLog = new StubAuditLogService();
+        var auth = new AuthService(
+            vaultDb.Factory,
+            unifiedDb.Factory,
+            new NullConnectionProvider(),
+            new IdentityCryptoService(),
+            session,
+            auditLog,
+            null!,
+            NullLogger<AuthService>.Instance);
+        auth.SetProtectedData(dpapi);
+
+        Assert.True(await auth.EnterVaultWithHelloAsync(1, "unused"));
+
+        Assert.Equal(2, auditLog.FlushedPreAuthFailureCount);
+        // The seeded unified DB registers a single vault, so the failures can only have targeted it
+        Assert.True(auditLog.FlushedPreAuthVaultIdentified);
+        Assert.Equal(0, session.FailedLoginAttempts);
+        Assert.Equal(1, auditLog.FlushedRestoreDbNumber);
+        Assert.True(auditLog.BackupAuditFlushed);
+
+        // The failures are written ahead of the success entry
+        var successIndex = auditLog.Calls.FindIndex(c => c.Code == AuditEventCode.AuthSucceeded);
+        Assert.True(successIndex >= 0);
+        Assert.True(auditLog.PreAuthFlushedAtCallIndex <= successIndex);
+    }
+
+    // ── TC-WH-30 ─────────────────────────────────────────────────────────
+    // With two registered vaults, a lock-screen failure cannot be tied to the vault being entered
+    // (the password was checked against both), so the flush is told the vault is not identified and
+    // the failures are written as AuthFailedBeforeUnlock. With one vault (TC-WH-29) it is identified.
+
+    [Fact]
+    public async Task EnterVaultWithHello_TwoVaultsRegistered_FlushesPreAuthFailuresAsNotIdentified()
+    {
+        using var vaultDb   = TestDb.Create();
+        using var unifiedDb = TestUnifiedDb.Create();
+        var session = new AppSession();
+        var dpapi   = new FakeProtectedDataService();
+
+        await using (var uctx = unifiedDb.Factory.CreateDbContext())
+        {
+            var kShared = await WinHelloDbSeeder.SeedUnifiedDbForHelloAsync(uctx);
+            CryptographicOperations.ZeroMemory(kShared);
+            await WinHelloDbSeeder.SeedAdditionalVaultRegistryAsync(uctx, dbNumber: 2, fileHashFill: 0x22);
+        }
+        await using (var vctx = vaultDb.Factory.CreateDbContext())
+        {
+            var dek = await WinHelloDbSeeder.SeedWrappedDekAsync(vctx);
+            CryptographicOperations.ZeroMemory(dek);
+        }
+
+        var dummyKShared = new byte[32];
+        RandomNumberGenerator.Fill(dummyKShared);
+        session.SetKShared(dummyKShared);
+        CryptographicOperations.ZeroMemory(dummyKShared);
+        session.FailedLoginAttempts = 1;
+
+        var auditLog = new StubAuditLogService();
+        var auth = new AuthService(
+            vaultDb.Factory,
+            unifiedDb.Factory,
+            new NullConnectionProvider(),
+            new IdentityCryptoService(),
+            session,
+            auditLog,
+            null!,
+            NullLogger<AuthService>.Instance);
+        auth.SetProtectedData(dpapi);
+
+        Assert.True(await auth.EnterVaultWithHelloAsync(1, "unused"));
+
+        Assert.Equal(1, auditLog.FlushedPreAuthFailureCount);
+        Assert.False(auditLog.FlushedPreAuthVaultIdentified);
+    }
 }

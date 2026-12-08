@@ -60,12 +60,37 @@ internal sealed class StubAuditLogService : IAuditLogService
     public Task<bool> HasAnyLogsAsync(CancellationToken ct = default)
         => Task.FromResult(_totalLogCount > 0);
 
-    public Task FlushPreAuthFailuresAsync(int count, CancellationToken ct = default)
-        => Task.CompletedTask;
+    /// <summary>The count passed to FlushPreAuthFailuresAsync, or null if it was never called.</summary>
+    public int? FlushedPreAuthFailureCount { get; private set; }
+
+    /// <summary>Number of LogAsync calls made before FlushPreAuthFailuresAsync ran (for ordering checks).</summary>
+    public int? PreAuthFlushedAtCallIndex { get; private set; }
+
+    /// <summary>The vault number passed to FlushPendingRestoreAuditAsync, or null if it was never called.</summary>
+    public int? FlushedRestoreDbNumber { get; private set; }
+
+    public bool BackupAuditFlushed { get; private set; }
+
+    /// <summary>The vaultIdentified flag passed to FlushPreAuthFailuresAsync, or null if it was never called.</summary>
+    public bool? FlushedPreAuthVaultIdentified { get; private set; }
+
+    public Task FlushPreAuthFailuresAsync(int count, bool vaultIdentified, CancellationToken ct = default)
+    {
+        FlushedPreAuthFailureCount = count;
+        FlushedPreAuthVaultIdentified = vaultIdentified;
+        PreAuthFlushedAtCallIndex = Calls.Count;
+        return Task.CompletedTask;
+    }
 
     public Task FlushPendingRestoreAuditAsync(DekScope dek, int currentDbNumber, string dataDir, CancellationToken ct = default)
-        => Task.CompletedTask;
+    {
+        FlushedRestoreDbNumber = currentDbNumber;
+        return Task.CompletedTask;
+    }
 
     public Task FlushPendingBackupAuditAsync(DekScope dek, string dataDir, CancellationToken ct = default)
-        => Task.CompletedTask;
+    {
+        BackupAuditFlushed = true;
+        return Task.CompletedTask;
+    }
 }

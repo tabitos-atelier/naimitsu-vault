@@ -5,6 +5,25 @@ Changes that users of Naimitsu Vault can notice, newest version first.
 Each version has a `## v<version>` heading that matches its release tag. The release workflow copies
 the text under that heading into the GitHub release notes, and fails if the heading is missing.
 
+## v1.0.5
+
+> **Known issue: Smart App Control may block the app for a while after a new release.** The app is not code-signed, so on PCs with Smart App Control turned on, `NaimitsuVault.exe` can be blocked until Windows has evaluated the new file. In our test the app started about an hour after the first attempt. This affects both the installer version and the portable version. PCs with Smart App Control turned off are not affected. See the FAQ for what you can do.
+
+### Fixed
+
+- **Failed unlock attempts were not recorded in the audit log when you then unlocked with Windows Hello.** Wrong master passwords entered on the lock screen are recorded once a vault is unlocked, but this happened only when unlocking with a password or an emergency access code. After a Windows Hello unlock the attempts were never recorded. Likewise, a restore was recorded in the audit log only after the next unlock with a password. Both are now recorded after any unlock.
+- **The lock screen popped up in front of the app you were using.** When the app locked automatically while you were working in another app, the master password prompt appeared in front of it, even if Naimitsu Vault was minimized to the taskbar or the notification area. The lock screen now stays where the app was: minimized on the taskbar, in the notification area, or behind the app you are using.
+- **Closing the Windows Hello prompt was recorded as a failed unlock.** The audit log also recorded a failure when Windows Hello was unavailable, for example when no fingerprint reader was connected. Now only Windows Hello reaching its retry limit is recorded as a failure.
+
+### Improved
+
+- **The audit log now tells failed attempts on the lock screen apart from other failures when you have two or more vaults.** The password is checked against all vaults, so with two or more of them a wrong master password on the lock screen cannot be tied to one, and it is recorded in the vault you unlock next. It is now shown as "Authentication failed before unlock (the vault cannot be identified)" with its own code, 0x4002. With only one vault, it is recorded as "Authentication failed" as before. The FAQ explains why these entries appear in the vault you opened.
+- **The Japanese text now spells katakana words as Windows does.** Words such as フォルダー, ブラウザー, and エディター now end with a long vowel mark, and the file viewer is called ビューアー. This applies to the Japanese user interface, the Cyber Desert theme, and the Japanese documents.
+
+### Changed
+
+- The language file version is now 4, because a message was added. A custom language file made for an earlier version can still be imported: the app shows a version notice and uses the built-in text for the new message.
+
 ## v1.0.4
 
 > **Important: update if you use backups.** In v1.0.0 to v1.0.3, a backup could delete other folders inside the backup folder. See the first item under "Fixed".

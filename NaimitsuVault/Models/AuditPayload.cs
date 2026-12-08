@@ -47,6 +47,7 @@ public record FaviconAutoFetchChangedPayload(bool Enabled)
 // ── Auth (0x4000) ────────────────────────────────────────────────────────
 // AuthFailed (0x4000) → Payload = NULL (DEK not yet unwrapped)
 // AuthSucceeded (0x4001) → no Payload
+// AuthFailedBeforeUnlock (0x4002) → no Payload
 
 // ── Save (0x5000) ────────────────────────────────────────────────────────
 // ProfileSaved (0x5500) → no Payload

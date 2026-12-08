@@ -28,7 +28,7 @@ public sealed class AuditLogServiceRestoreFlushTests : IDisposable
     }
 
     private AuditLogService MakeService()
-        => new(new AuditLogRepository(_db.Factory), null!, null!, null!, null!);
+        => new(new AuditLogRepository(_db.Factory), null!, null!, null!);
 
     private async Task<List<AuditLog>> ReadAllLogsAsync()
     {

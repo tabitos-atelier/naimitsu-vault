@@ -63,6 +63,18 @@ Deleted folders do not go to the Recycle Bin. If you had another backup, for exa
 
 If you keep using v1.0.3 or earlier, choose an empty folder used only for backups as the backup folder.
 
+## Q. What is "Authentication failed before unlock" in the audit log, and why does it appear in the vault I opened?
+
+When you have two or more vaults, it records a wrong master password on the lock screen, or Windows Hello reaching its retry limit (v1.0.5 or later; earlier versions showed it as "Authentication failed").
+
+The password you enter on the lock screen is checked against every registered vault. A failure means it matched none of them, so with two or more vaults **which vault the attempt was aimed at cannot be identified** (several vaults may even share the same master password). The audit log also cannot be written until a vault is open. The app therefore remembers the number of failures and records them in the audit log of the vault that is unlocked next.
+
+- They are not recorded in the other vaults' audit logs.
+- With only one vault, the attempt can only have been aimed at it, so it is recorded as "Authentication failed".
+- Closing the Windows Hello prompt is not recorded.
+
+If you see "Authentication failed before unlock" entries you do not recognize, someone else may have used your PC.
+
 ## Q. Why does a full-width space show up as `\uXXXX` in exported JSON?
 
 This is expected, not a bug. .NET's JSON encoder always escapes certain whitespace characters (including the full-width space) this way regardless of settings, while other CJK characters (kanji, hiragana, katakana) are exported as literal, readable text. The exported JSON is fully valid and re-imports correctly either way.

@@ -18,16 +18,17 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 | AsyncCancellationRaceTests.cs | `AsyncCancellationRaceTests` | TC-ACR-01, 05〜12 | Repository 層の `CancellationToken` 処理と `AppDbContext` 世代チェックの非同期競合を検証する。TC-ACR-02〜04 は欠番（対象だった GC 用ヘルパーメソッドを削除したため） |
 | AuditEventCodeBandTests.cs | `AuditEventCodeBandTests` | — | 全 `AuditEventCode` の値が定義済み 0xXYZZ 帯域に収まることを検証し、将来のコード追加による帯域逸脱を検出する |
 | AuditLogClipboardAutoTypeVaultSummaryTests.cs | `AuditLogClipboardAutoTypeVaultSummaryTests` | TC-AL-33〜37 | クリップボードコピー・AutoType・保管庫作成のイベントコード（`SecretFieldCopiedToClipboard`・`SecretAutoTypeExecuted`・`TimeMachineValueCopiedToClipboard`・`ProfileFieldCopiedToClipboard`・`VaultCreated`）に対する `AuditLogService.BuildSummary` の出力を検証する |
+| AuditLogPreAuthFailureTests.cs | `AuditLogPreAuthFailureTests` | TC-AL-38〜42 | 解錠前の認証失敗を検証する。保管庫が2つ以上（`vaultIdentified: false`）のとき、`FlushPreAuthFailuresAsync` が `AuthFailedBeforeUnlock`（0x4002）を Payload なし・警告で書き込み、「解錠前」の文言で表示されること。保管庫が1つ（`vaultIdentified: true`）のときは、ふつうの `AuthFailed` で書き込むこと。変更前に記録された行（`AuthFailed` に `{"pre_auth":true}` の Payload）は、当時の保管庫の数が分からないため記録どおりに表示されること。保管庫を開いた後の `AuthFailed` は従来の文言のままであること |
 | AuditLogImportExportLocaleSummaryTests.cs | `AuditLogImportExportLocaleSummaryTests` | TC-AL-25〜32 | インポート・エクスポートの個別失敗、CSV数式インジェクション対策、カスタムロケールインポートに関するイベントコード（`ImportItemFailed`・`ExportItemFailed`・`LocaleImportKeyMissing`・`LocaleImportValueTooLong`・`CsvFormulaGuardApplied`・`LocaleImportSucceeded`・`LocaleImportFailed`・`LocaleImportPlaceholderBroken`）に対する `AuditLogService.BuildSummary` の出力を検証する |
 | AuditLogSelfHealSummaryTests.cs | `AuditLogSelfHealSummaryTests` | TC-AL-20〜24 | 自動セルフヒーリングのイベントコード（`FileContentTypeRepaired`・`UnifiedDbAutoRecovered`・`VaultDbAutoRecovered`・`NoOpDraftDiscarded`）に対する `AuditLogService.BuildSummary` の出力を検証する |
 | AuditLogServiceRestoreFlushTests.cs | `AuditLogServiceRestoreFlushTests` | — | `AuditLogService.FlushPendingRestoreAuditAsync` が復元マーカー（`RestoreAuditMarker`）の対象保管庫にのみログを書き込み、無関係な保管庫には触れないことを検証する |
 | AuditLogViewModelTests.cs | `AuditLogViewModelTests` | TC-ALV-01〜14 | `AuditLogViewModel` の3条件絞り込み（重要度・コード分類・テキスト。AND 結合）、空表示の「アクティビティなし」と「一致なし」の出し分け、`AuditLogWrittenMessage` に対する `IsActive`/`NeedsReload` 規律（他画面の表示中はクエリしない）、最新要求優先の読み込み順序、表示期間に `AppConstants.AuditLogRetentionDays` を使うことを検証する |
 | AuditLogWrittenMessageTests.cs | `AuditLogWrittenMessageTests` | — | `AuditLogService` の各書き込み経路（`LogAsync`・`LogAuthFailedAsync`・`FlushPreAuthFailuresAsync`・`FlushPendingRestoreAuditAsync`）から `AuditLogWrittenMessage` が正しい `Code`/`EventLevel` で1回だけ発行されること、および何も書き込まれない場合は発行されないことを検証する |
 | AuditPayloadRegistrationTests.cs | `AuditPayloadRegistrationTests` | — | リフレクションにより全 `AuditEventCode` に対応する `AuditPayload` レコードが `AuditPayloadJsonContext` に登録されていることを検証し、AOT用 `[JsonSerializable]` 登録漏れを検出する |
-| AuditWiringTests.cs | `AuditWiringTests` | — | プロダクションの `.cs` ソースを直接走査し、全 `AuditEventCode` に実際の呼び出し箇所（`LogAsync`／`LogSettingAsync*`／`LogSettingChanged*`／`RestoreAuditMarker.Write`／`BackupAuditMarker.Write`）が存在することを検証する（誰も配線していない新規コードの追加を検出する） |
+| AuditWiringTests.cs | `AuditWiringTests` | — | プロダクションの `.cs` ソースを直接走査し、全 `AuditEventCode` に実際の呼び出し箇所（`LogAsync`／`LogSettingAsync*`／`LogSettingChanged*`／`RestoreAuditMarker.Write`／`BackupAuditMarker.Write`。`AuthFailed` と `AuthFailedBeforeUnlock` は専用の書き込み処理 `LogAuthFailedAsync`／`FlushPreAuthFailuresAsync` の呼び出し）が存在することを検証する（誰も配線していない新規コードの追加を検出する） |
 | AutoBackupAuditTests.cs | `AutoBackupAuditTests` | TC-ABA-01〜12 | 終了時の自動バックアップの失敗・未実行の記録を検証する。`RunBackup` が `SkippedFolderMissing` を返し、失敗フラグに理由 `FolderMissing` を書くのは、フォルダーがなく内容に変更がある場合だけであること。失敗では理由 `Failed` を書くこと。手動バックアップの失敗ではフラグを書かないこと。`TryConsumeFailureFlag` が理由を読むこと（旧版の例外の型名は失敗として扱う）。`BackupAuditMarker` の読み書き、ほかのコードを無視すること、`RestoreAuditMarker` と別のファイルであること。`AuditLogService.FlushPendingBackupAuditAsync` が退避した記録を終了時刻で書き込み、マーカーを消すこと |
 | AutoBackupUnifiedBackupTests.cs | `AutoBackupUnifiedBackupTests` | TC-AB-01〜17 | 手動・自動バックアップ共通の一括バックアップ処理（tmp ステージング・アトミックリネーム・アプリ自身のフォルダーだけを削除する世代ローテーション）と、自動バックアップの起動を制御する保留中バックアップフラグを検証する。 詳細は[備考](#autobackupunifiedbackuptests)を参照。 |
-| AutoTypeInfrastructureTests.cs | `AutoTypeInfrastructureTests` | TC-AT-01 | 本番 `App.ConfigureServices` で構築したコンテナから `IAutoTypeService` が正しく解決できることを検証する |
+| AutoTypeInfrastructureTests.cs | `AutoTypeInfrastructureTests` | TC-AT-01 | 本番 `App.ConfigureServices` で構築したコンテナーから `IAutoTypeService` が正しく解決できることを検証する |
 | BackupLocationInspectorTests.cs | `BackupLocationInspectorTests` | TC-BLI-01〜14 | ダッシュボードの注意表示のために自動バックアップ先を分類する `BackupLocationInspector.Inspect` を検証する。判定の順序（未設定 → フォルダーなし → ネットワーク → 同じ／別の物理ディスク → 判定不能）を、OS に依存する確認処理を差し替えて確かめる。フォルダーがない場合とネットワークの場合にディスクを調べないこと、確認処理の失敗・例外で判定不能（注意を出さない）になること、`IsNetworkPath` の UNC パス・デバイスパスの扱い、実際の確認処理で同じボリューム上の2つのフォルダーが別のディスクと判定されないことも検証する。OneDrive のフォルダーについては（TC-BLI-12〜14）、同じディスクのときだけ `CloudSyncFolder` になり、別のディスクなら `DifferentDisk` のままであること、`IsSameOrUnder` がパスを区切りの単位で比べること（`OneDrive` と `OneDriveBackup` を区別する、大文字小文字と末尾の区切り文字を無視する）を検証する |
 | CertificateHelperTests.cs | `CertificateHelperTests` | TC-CRT-01〜03 | `CertificateHelper.TryParse` の PKCS#12 処理を検証する：パスワードなし PFX はメタデータを返し、パスワード保護付き PFX は `null` を返すこと、および PFX を `EphemeralKeySet` でロードするためパース中にユーザーキーストア（`%APPDATA%\Microsoft\Crypto`）へ秘密鍵ファイルが書き出されないこと（`FileSystemWatcher` で観測） |
 | ClipboardAutoEraserTests.cs | `ClipboardAutoEraserTests` | TC-CAE-01〜05 | クリップボード自動消去タイマー（`ClipboardAutoEraser`）と `ClipboardHelper` の全5ケースを実クリップボードを用いて検証する。別スレッドがクリップボードを一時的に保持している間でも、`SetText` がリトライ後に成功することを含む |
@@ -64,7 +65,7 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 | MessageSyncAndLifecycleTests.cs | `MessageSyncAndLifecycleTests` | — | プロセス全体で共有される `WeakReferenceMessenger.Default` シングルトンを介したUIメッセージング同期/非同期ライフサイクルの4シナリオを検証する |
 | MultiVaultAuthGateTests.cs | `MultiVaultAuthGateTests` | TC-MVG-01〜07 | アンロック最前線における8文字未満入力の即時遮断ゲートを検証する |
 | NLogConfigRuleTests.cs | `NLogConfigRuleTests` | TC-NLC-01〜07 | 出荷する `nlog.config`（ルーティング規則と出力形式）を、ログファイルを書かずに検証する。 詳細は[備考](#nlogconfigruletests)を参照。 |
-| OrphanedFileEvacuationTests.cs | `OrphanedFileEvacuationTests` | TC-OFE-01〜15 | 参照されていないファイルを削除せず `data/orphaned_*/` へ移動すること（Rev.16）を検証する。`OrphanedFileEvacuator` の移動（`-wal`・`-shm` の同伴、1回の処理で1フォルダ、移動失敗時は元の場所に残す、フォルダ名がカルチャ非依存）、登録にない保管庫ファイルの退避、`ShadowFileService.WriteAll()` の世代交代（削除）とそれ以外（退避）の区別、登録が0件の統合DBを起動時にシャドウから復元する `TryRecoverUnregisteredNkdbAsync`（復元・対象なし・複数シャドウで判断不能）を扱う。TC-OFE-15 は「統合DBが空のものに置き換わったあと初期設定を完了 → 終了 → 次回ロック解除」を通しても、元の保管庫・シャドウ・統合DBシャドウがすべて `data/` 配下に残ることを検証する |
+| OrphanedFileEvacuationTests.cs | `OrphanedFileEvacuationTests` | TC-OFE-01〜15 | 参照されていないファイルを削除せず `data/orphaned_*/` へ移動すること（Rev.16）を検証する。`OrphanedFileEvacuator` の移動（`-wal`・`-shm` の同伴、1回の処理で1フォルダー、移動失敗時は元の場所に残す、フォルダー名がカルチャ非依存）、登録にない保管庫ファイルの退避、`ShadowFileService.WriteAll()` の世代交代（削除）とそれ以外（退避）の区別、登録が0件の統合DBを起動時にシャドウから復元する `TryRecoverUnregisteredNkdbAsync`（復元・対象なし・複数シャドウで判断不能）を扱う。TC-OFE-15 は「統合DBが空のものに置き換わったあと初期設定を完了 → 終了 → 次回ロック解除」を通しても、元の保管庫・シャドウ・統合DBシャドウがすべて `data/` 配下に残ることを検証する |
 | PasswordChangeVaultRegistrySyncTests.cs | `PasswordChangeVaultRegistrySyncTests` | TC-PWC-01 | マスターパスワード変更後の `VaultRegistries` salt 追従更新に関する回帰を検証する |
 | PasswordEvaluationServiceTests.cs | `PasswordEvaluationServiceTests` | TC-PE-01〜12 | `PasswordEvaluationService` によるパスワード強度評価ロジックを検証する |
 | PasswordGeneratorEntropyTests.cs | `PasswordGeneratorEntropyTests` | TC-PG-01〜20 | `PasswordGenerator` のエントロピー・境界値・文字種保証を検証する |
@@ -72,9 +73,9 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 | PasswordGeneratorTests.cs | `PasswordGeneratorTests` | TC-PWG-01〜08 | `PasswordGenerator` のパスワード生成ロジックを全8ケースで検証する。TC-PWG-07 は、生成したパスワードが必ず拡大表示で4文字ごとに区切られる値であること（含まれる記号が1種類だけで2回以上現れる値は生成し直す）を、TC-PWG-08 は、その再生成に上限があることを検証する |
 | PasswordPreviewGroupingTests.cs | `PasswordPreviewGroupingTests` | TC-PPG-01〜04 | パスワード拡大表示で4文字ごとの区切りを入れるかを決める `PasswordPreviewGrouping.ShouldGroup` の検証。通常のパスワードは区切る。空白（全角スペースを含む）を含む値は区切らない。英数字を1種類の記号で区切り、その記号が2回以上現れる値（ライセンスキー・シークレットキーの形式、記号でつないだパスフレーズ）は区切らない。その形に当たらない記号（1回だけ、記号が2種類以上、先頭・連続・末尾の記号）では区切りを維持する |
 | PostUnlockMaintenanceServiceTests.cs | `PostUnlockMaintenanceServiceTests` | TC-PUM-01〜07 | 30日経過したソフト削除済みの機密情報・添付ファイルのパージと FileModifiedAt バックフィルが、実際の呼び出し経路（`App.xaml.cs` がアンロック後に呼ぶ `PostUnlockMaintenanceService.RunAsync`）を通しても確実に発火することを検証する回帰テスト。 詳細は[備考](#postunlockmaintenanceservicetests)を参照。 |
-| ProfileServiceTests.cs | `ProfileServiceTests` | TC-PS-01〜03 | 2026-09-17是正の回帰テスト。`ParseIso(char[]?)` のゼロアロケーション化と、`ScanDisplayName` の stackalloc バッファへの明示的なゼロ化を検証する。 詳細は[備考](#profileservicetests)を参照。 |
+| ProfileServiceTests.cs | `ProfileServiceTests` | TC-PS-01〜03 | 2026-09-17是正の回帰テスト。`ParseIso(char[]?)` のゼロアロケーション化と、`ScanDisplayName` の stackalloc バッファーへの明示的なゼロ化を検証する。 詳細は[備考](#profileservicetests)を参照。 |
 | ProfileViewModelTests.cs | `ProfileViewModelTests` | TC-CFD-01〜11, TC-PLC-01〜03 | `ProfileViewModel` が、新規追加したカスタムフィールドを実際に編集した時点で初めて下書きモードに入ること、並び替えは安全な場合のみ TwinA へ直接コミットすること、セッションロック後の呼び出しで未観測の例外を出さないこと、`StorageChangedMessage` の受信が `IsActive` / `UnregisterAll` のライフサイクル規律に従うことを検証する。 詳細は[備考](#profileviewmodeltests)を参照。 |
-| ReadOnlyRestrictedModeTests.cs | `ReadOnlyRestrictedModeTests` | TC-ROM-01〜10 | 制限閲覧モード（Route A）における完全読取専用化とシード書き込み抑止を検証する。TC-ROM-09〜10は、制限閲覧モードでは手動バックアップ（`BackupDatabaseCommand`）がフォルダ選択ダイアログを開く前に警告通知つきで拒否されること、通常モードでは通常どおり進むこと（対照実験）を検証する |
+| ReadOnlyRestrictedModeTests.cs | `ReadOnlyRestrictedModeTests` | TC-ROM-01〜10 | 制限閲覧モード（Route A）における完全読取専用化とシード書き込み抑止を検証する。TC-ROM-09〜10は、制限閲覧モードでは手動バックアップ（`BackupDatabaseCommand`）がフォルダー選択ダイアログを開く前に警告通知つきで拒否されること、通常モードでは通常どおり進むこと（対照実験）を検証する |
 | RestoreAuditMarkerTests.cs | `RestoreAuditMarkerTests` | — | `RestoreExecuted` イベントの監査ログ記録を遅延させるマーカーファイル（`RestoreAuditMarker`）の回帰を検証する |
 | RestoreHelperTests.cs | `RestoreHelperTests` | — | Rev.22 で個別リストア（Mode 2）を廃止した後の `AuthService.Restore` ヘルパー群（保管庫候補走査・バックアップ本人確認ゲート・事前検証・全体上書きコピー・復元後の Windows Hello 無効化）を検証する。 詳細は[備考](#restorehelpertests)を参照。 |
 | RestoreViewModelTests.cs | `RestoreViewModelTests` | — | `RestoreViewModel` の単一リストア経路（Rev.22）の回帰を検証する: `ValidateAsync`・`AuthenticateAsync`（バックアップ認証ゲート）・`HasExistingLocalData`・`RestoreAsync` |
@@ -90,7 +91,7 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 | SessionLockGuardTests.cs | `SessionLockGuardTests` | TC-SLG-01〜14 | `SessionLockGuard` のバリケード・キャンセル動作を検証する |
 | SettingsCryptoInfrastructureTests.cs | `SettingsCryptoInfrastructureTests` | TC-SCI-01〜04 | 保管庫新規追加インフラにおける `K_shared` 未設定時のガード動作を検証する |
 | ShadowFileServiceCleanupTests.cs | `ShadowFileServiceCleanupTests` | TC-SHI-05〜07 | `ShadowFileService.WriteAll()` が1回の呼び出しで残存する孤児シャドウファイル候補をすべて `data/` 直下から取り除くことを検証する（Rev.16 以降、世代交代に当たる候補は削除、それ以外は `orphaned_*` へ移動。区別の検証は `OrphanedFileEvacuationTests`）（TC-SHI-07: フェイルセーフ不備の回帰テスト — VaultRegistries が読み取れない場合、全シャドウを未参照とみなして削除するのではなく削除スキャン自体をスキップすること） |
-| SoftwareBitmapZeroerTests.cs | `SoftwareBitmapZeroerTests` | TC-BMZ-01〜08 | `SoftwareBitmapZeroer.TryZero` が書き込み可能な Bgra8 ビットマップの全ピクセルバイトをゼロ化すること（未初期化のゼロ用バッファを検出するため200回繰り返す）、エンコーダーに渡した後のビットマップと Bgra8 以外では例外を投げず `false` を返すことを検証する。あわせて、`ImageHelper` のアバター処理が `SetSoftwareBitmap` から `SetPixelData(byte[])` へ移る前後で出力（寸法・画素に焼き込まれた EXIF 回転・切り出し位置）が変わらないことを固定する |
+| SoftwareBitmapZeroerTests.cs | `SoftwareBitmapZeroerTests` | TC-BMZ-01〜08 | `SoftwareBitmapZeroer.TryZero` が書き込み可能な Bgra8 ビットマップの全ピクセルバイトをゼロ化すること（未初期化のゼロ用バッファーを検出するため200回繰り返す）、エンコーダーに渡した後のビットマップと Bgra8 以外では例外を投げず `false` を返すことを検証する。あわせて、`ImageHelper` のアバター処理が `SetSoftwareBitmap` から `SetPixelData(byte[])` へ移る前後で出力（寸法・画素に焼き込まれた EXIF 回転・切り出し位置）が変わらないことを固定する |
 | SqlitePoolCollectionRuleTests.cs | `SqlitePoolCollectionRuleTests` | TC-SPC-01 | `SequentialSqlitePool` コレクションの規則（`TestCollections.cs` 参照）を守るガードテスト。`SqliteConnection.ClearAllPools()` を直接呼ぶテストファイルがすべて排他的コレクションに属していることを検証する。リポジトリ全体のチェックアウトが必要。 詳細は[備考](#sqlitepoolcollectionruletests)を参照。 |
 | StateTransitionMatrixTests.cs | `StateTransitionMatrixTests` | TC-STM-01〜07 | 多画面交差・状態遷移マトリクスの高優先度ケース（ソフト削除・完全削除）を検証する。TC-STM-08〜17 は欠番（対象だった孤児ファイル GC 用メソッドを削除したため） |
 | StoredFileRepositoryBoundaryTests.cs | `StoredFileRepositoryBoundaryTests` | TC-SFR-01〜12, 17〜25 | `StoredFileRepository` の境界値・暗号ラウンドトリップ・`ContentType` 検証、ミスマッチ自動修復・バッチ隔離読み込み、およびギャラリーソフト削除3点セット（ソフト削除時のリンク切断・復元・生存/全件取得の切り分け・ハッシュ一致サルベージ）を確認する |
@@ -100,16 +101,16 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 | UnlockViewModelWindowsHelloStateTests.cs | `UnlockViewModelWindowsHelloStateTests` | TC-WH-15〜18, 24〜25 | `UnlockWithWindowsHelloCommand` を通じた `UnlockViewModel` のフォーム状態遷移同期と、Helloスキャンがサイレントに除外した保管庫に対する非ブロッキング通知を検証する。 詳細は[備考](#unlockviewmodelwindowshellostatetests)を参照。 |
 | VaultDbSchemaTests.cs | `VaultDbSchemaTests` | TC-VDS-01〜05 | `VaultDbContext` による保管庫DBスキーマ生成と `AuditLog.EventLevel` カラムの EF Core マッピング整合性を検証する |
 | VaultOperationsAutoBackupTests.cs | `VaultOperationsAutoBackupTests` | TC-VOB-01〜05 | 実機で発覚した回帰（保管庫3つ目の新規作成・平文インポートが自動バックアップの差分検出フラグ `AutoBackupService.MarkContentChanged()` を一度も立てず、終了時の自動バックアップが永久に発火しなかった不具合）を検証する。`VaultOperationsViewModel.AddVaultAsync`／`ImportSecretsAsync` の成功時にフラグが立つこと、`AddVaultAsync` 失敗時には立たないことを確認するあわせて、手動バックアップの監査ログ（TC-VOB-04・05）として、失敗が `BackupFailed`（0x7F02）として記録され `BackupExecuted` は記録されないこと、フォルダーの選択を取り消したときは何も記録されないことを検証する。 |
-| ViewerProfileLinkSyncTests.cs | `ViewerProfileLinkSyncTests` | — | ビューワのピン切り替えでプロフィール添付ファイルの紐付けを解除した際、TwinA/TwinB の古い合成判定により「紐付け済み」へ揺り戻らないことを検証する |
-| ViewerSecretLinkSyncTests.cs | `ViewerSecretLinkSyncTests` | — | ビューワからファイルの所有機密を解除した際、その機密が編集中であれば `SecretsViewModel.EditingSecret` へ即座に反映されることを検証する |
-| ViewerZoomTrackerTests.cs | `ViewerZoomTrackerTests` | TC-VZT-01〜10 | ファイルビューワの `ViewChanged` で観測したズーム倍率の変化を、ビューワ自身が要求したズームの着地（フィット・プリセット）か、ユーザーが Ctrl+ホイール／ピンチで行ったズームかに判別する `ViewerZoomTracker` を検証する。これにより `Auto`（フィットウィンドウ）はユーザー操作のズームでのみ解除される。最初の観測は基準値にとどめる、倍率が変わらないイベントは無視する、連続要求（ウィンドウをドラッグ中）で古い要求の着地が遅れて届いても自前の要求と識別する、最新の要求の着地で置き換え済みの古い要求を破棄する、ファイル切り替え時の `Reset()`、float の丸め許容、記憶する要求は8件までという上限を確認する |
+| ViewerProfileLinkSyncTests.cs | `ViewerProfileLinkSyncTests` | — | ビューアーのピン切り替えでプロフィール添付ファイルの紐付けを解除した際、TwinA/TwinB の古い合成判定により「紐付け済み」へ揺り戻らないことを検証する |
+| ViewerSecretLinkSyncTests.cs | `ViewerSecretLinkSyncTests` | — | ビューアーからファイルの所有機密を解除した際、その機密が編集中であれば `SecretsViewModel.EditingSecret` へ即座に反映されることを検証する |
+| ViewerZoomTrackerTests.cs | `ViewerZoomTrackerTests` | TC-VZT-01〜10 | ファイルビューアーの `ViewChanged` で観測したズーム倍率の変化を、ビューアー自身が要求したズームの着地（フィット・プリセット）か、ユーザーが Ctrl+ホイール／ピンチで行ったズームかに判別する `ViewerZoomTracker` を検証する。これにより `Auto`（フィットウィンドウ）はユーザー操作のズームでのみ解除される。最初の観測は基準値にとどめる、倍率が変わらないイベントは無視する、連続要求（ウィンドウをドラッグ中）で古い要求の着地が遅れて届いても自前の要求と識別する、最新の要求の着地で置き換え済みの古い要求を破棄する、ファイル切り替え時の `Reset()`、float の丸め許容、記憶する要求は8件までという上限を確認する |
 | WindowCaptureProtectionTests.cs | `WindowCaptureProtectionTests` | TC-WCP-01〜02 | 画面キャプチャ保護設定の旧バージョンJSONからのフォールバック等を検証する |
 | WindowsHelloDekMemoryTests.cs | `WindowsHelloDekMemoryTests` | TC-WH-11〜14 | Windows Hello 認証における K_shared メモリ汚染防止・`ZeroMemory` 保証を検証する（`AcquireKSharedWithHelloAsync`） |
 | WindowsHelloDisableMultiVaultTests.cs | `WindowsHelloDisableMultiVaultTests` | TC-WH-26〜28 | 2026-09-17是正の回帰テスト。1つの保管庫のWindows Hello無効化が他の保管庫のHello解錠を壊さないこと、およびHello経路が注入済みアダプター経由で動作することを検証する。 詳細は[備考](#windowshellodisablemultivaulttests)を参照。 |
 | WindowsHelloInvalidateEverywhereTests.cs | `WindowsHelloInvalidateEverywhereTests` | — | プロファイル不一致時、`AuthService.InvalidateWindowsHelloEverywhereAsync` が統合DBの `KSharedHello` だけでなく全保管庫の `VaultDEKHello` 行を無効化することを検証する |
-| WindowsHelloProfileMismatchTests.cs | `WindowsHelloProfileMismatchTests` | TC-WH-19〜20 | 生体認証成功後に `EnterVaultWithHelloAsync` の DPAPI 復号だけが失敗した場合（別PC/別アカウントへの保管庫持ち出し）に、汎用失敗ではなく `WindowsHelloProfileMismatchException` がスローされることを検証する |
-| WindowsHelloSelfHealingTests.cs | `WindowsHelloSelfHealingTests` | TC-WH-22〜23 | Hello経路の両段階（`AcquireKSharedWithHelloAsync`・`EnterVaultWithHelloAsync`）にシャドウ自己修復を配線したことのエンドツーエンド検証。実際の本番データフォルダ配下に実ファイルのSQLiteを配置して検証する。 詳細は[備考](#windowshelloselfhealingtests)を参照。 |
-| WindowsHelloStateTransitionTests.cs | `WindowsHelloStateTransitionTests` | TC-WH-01〜10, 21 | `UserConsentVerificationResult` の全パターンに対する Windows Hello 状態遷移を検証する（`AcquireKSharedWithHelloAsync`）。TC-WH-21（Rev.11）: 保管庫ごとのスキャン中に1つの保管庫DBが破損/読み取り不能でも、他の無関係な保管庫のループを中断してはならないことを検証する。1つの壊れた保管庫が全保管庫分のHelloを巻き添えでゼロ件にしてしまう不具合の回帰テスト |
+| WindowsHelloProfileMismatchTests.cs | `WindowsHelloProfileMismatchTests` | TC-WH-19〜20, 29〜30 | 生体認証成功後に `EnterVaultWithHelloAsync` の DPAPI 復号だけが失敗した場合（別PC/別アカウントへの保管庫持ち出し）に、汎用失敗ではなく `WindowsHelloProfileMismatchException` がスローされることを検証する。TC-WH-20: Hello の解錠で `AuthSucceeded` が記録されること。TC-WH-29: Hello の解錠で、保留中の監査ログ（解錠前の認証失敗の回数とそのリセット、その保管庫の `RestoreExecuted`、自動バックアップの結果）がすべて `AuthSucceeded` より前に書き込まれること。Hello で解錠する前のパスワードの失敗が記録されなかった不具合の回帰テスト。TC-WH-29・30: 登録された保管庫が1つなら「特定できる」、2つなら「特定できない」として書き込みの処理に渡すこと |
+| WindowsHelloSelfHealingTests.cs | `WindowsHelloSelfHealingTests` | TC-WH-22〜23 | Hello経路の両段階（`AcquireKSharedWithHelloAsync`・`EnterVaultWithHelloAsync`）にシャドウ自己修復を配線したことのエンドツーエンド検証。実際の本番データフォルダー配下に実ファイルのSQLiteを配置して検証する。 詳細は[備考](#windowshelloselfhealingtests)を参照。 |
+| WindowsHelloStateTransitionTests.cs | `WindowsHelloStateTransitionTests` | TC-WH-01〜10, 21 | `UserConsentVerificationResult` の全パターンに対する Windows Hello 状態遷移を検証する（`AcquireKSharedWithHelloAsync`）。TC-WH-21（Rev.11）: 保管庫ごとのスキャン中に1つの保管庫DBが破損/読み取り不能でも、他の無関係な保管庫のループを中断してはならないことを検証する。1つの壊れた保管庫が全保管庫分のHelloを巻き添えでゼロ件にしてしまう不具合の回帰テスト。TC-WH-07〜09 では、`RetriesExhausted`（試行の上限）だけを解錠前の認証失敗として数え、利用者の取り消しと環境の状態（機器がない・使用中・ポリシーで無効・未設定・Hello が使えない・画面を開けない）は数えないことも確かめる |
 | WindowsHelloTests.cs | `WindowsHelloTests` | TC-WHV-01〜04 | ViewModel 層における Windows Hello 統合（`MasterAuthResult` 生成・Hello設定変更失敗時のロールバック等）を検証する |
 
 ## 備考
@@ -119,7 +120,7 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 ### AutoBackupUnifiedBackupTests
 
 - **TC-AB-07〜10**（保留中バックアップフラグ）: `MarkContentChanged()` を呼んでいなければ `RunBackup()` は何もせずスキップし、呼ばれていれば世代を作成してフラグをクリアする。失敗時はフラグを残して再試行に備え、手動バックアップもフラグをクリアする。
-- **TC-AB-11〜12**（同一秒衝突時のサフィックス）: 同一秒内の衝突では GUID ではなく連番 `-2` サフィックスを付与するようになり、`RotateGenerations` はこのサフィックス付きフォルダを命名規則違反と誤判定せず健全なフォルダとして認識する。同一秒内の衝突が次のローテーションで即座に自己削除されていた不具合の修正。
+- **TC-AB-11〜12**（同一秒衝突時のサフィックス）: 同一秒内の衝突では GUID ではなく連番 `-2` サフィックスを付与するようになり、`RotateGenerations` はこのサフィックス付きフォルダーを命名規則違反と誤判定せず健全なフォルダーとして認識する。同一秒内の衝突が次のローテーションで即座に自己削除されていた不具合の修正。
 - **TC-AB-04・13〜14**（ローテーションはアプリ自身のフォルダーだけを削除する。2026-10-19）: ローテーションが削除するのは、名前が `tmp_` + 32桁の16進数に完全に一致する作業用フォルダー、統合データベースがない・空の `Naimitsu_` の世代、新しい3つより古い健全な世代だけである。アプリが作っていないフォルダー（`Photos`、`tmp_notes`、`Naimitsu_backup_old` など）とバックアップ先の直下のファイルは中身ごと残り、世代として数えない。v1.0.0〜v1.0.3 で、世代の命名規則に合わないフォルダーをすべて削除していたため、バックアップ先に「デスクトップ」や「ドキュメント」を選ぶとそこにあるフォルダーが消えた不具合の回帰テスト。TC-AB-04 はその削除を確かめる内容だったため書き換えた。
 - **TC-AB-07・15〜17**（健全な世代のないバックアップ先。2026-10-19）: 変更の印がなくても、バックアップ先に健全な世代がなければ `RunBackup()` は世代を作る（空のフォルダー、壊れた世代しかないフォルダー、利用者のフォルダーしかないフォルダー。利用者のフォルダーは残る）。健全な世代ができた後は省略する。バックアップ先を変えたり自動バックアップをオンにしたりしても、保管庫を編集するまで新しいバックアップ先が空のままだった不具合の修正。TC-AB-07 は先に健全な世代を置く形に改めた。
 
@@ -174,7 +175,7 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 
 ### ProfileServiceTests
 
-- **是正内容**: `ParseIso(char[]?)` を、`new string` を確保して即ゼロ化していた実装からゼロアロケーションの `DateTime.TryParse(ReadOnlySpan<char>)` 呼び出しへ書き換え、`ScanDisplayName` のstackallocバッファにも return 前の明示的な `ZeroMemory` を追加した。
+- **是正内容**: `ParseIso(char[]?)` を、`new string` を確保して即ゼロ化していた実装からゼロアロケーションの `DateTime.TryParse(ReadOnlySpan<char>)` 呼び出しへ書き換え、`ScanDisplayName` のstackallocバッファーにも return 前の明示的な `ZeroMemory` を追加した。
 - **TC-PS-01**: `CommitProfileAsync`/`GetExpiryInfoAsync` を通した身分証有効期限日付の往復。
 - **TC-PS-02〜03**: `LoadDisplayNameAsync` のNickname優先ロジックが変わらず動作する。
 
@@ -182,16 +183,16 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 
 - **下書きモード移行**: 「＋」追加ボタン単体ではモデルをdirty化せず、新規フィールドのLabel/Valueを実際に編集した時点で初めてdirty化する。既に確定済みのフィールドを削除した場合は即座にdirty化する。
 - **TC-CFD-05〜08**: カスタムフィールドの並び替えは、モデルが完全にcleanかつ全フィールドがTwinAに既存の場合のみTwinAへ直接コミットされ、それ以外はTwinAに一切触れない。TC-CFD-08はWinUI3の実際の並び替え機構（ObservableCollection.Moveではなく Remove→Insert）を再現した実バグの回帰テスト。
-- **TC-CFD-09〜10**: `HasUnsavedChanges`（`ProfilePage.xaml.cs`のフォーカスアウトハンドラが`AutoSaveDraftAsync`呼び出し前に参照するdirty追跡フラグ）。修正として追加した。このフラグがないと、未編集の「＋」追加直後に無関係な項目からフォーカスが外れただけで、フィールド数の差分のみを理由に下書きモードへ誤って移行していた。
+- **TC-CFD-09〜10**: `HasUnsavedChanges`（`ProfilePage.xaml.cs`のフォーカスアウトハンドラーが`AutoSaveDraftAsync`呼び出し前に参照するdirty追跡フラグ）。修正として追加した。このフラグがないと、未編集の「＋」追加直後に無関係な項目からフォーカスが外れただけで、フィールド数の差分のみを理由に下書きモードへ誤って移行していた。
 - **TC-CFD-11**: セッションロックのバリケード後に`AutoSaveDraftAsync`を呼んでも例外なく完了し下書きを書き込まない（fire-and-forget呼び出しで未観測の`OperationCanceledException`を生まない）。
-- **TC-PLC-01〜03**: `StorageChangedMessage` の受信が `IsActive` ライフサイクル規律に従う。一時停止中（`Pause()` 後）の `ProfileViewModel` はメッセージを無視し（他画面の表示中に DB 読み取り・サムネイル復号を行わない）、再開後（`Resume()` 後）は `ProfileFiles` を `AppSession.PendingProfileImageIds` に合わせて再構築する（TC-PLC-01 の対照）、`Dispose()` 後はそもそも受信しない（`UnregisterAll`）。ハンドラに `IsActive` ガードがなく、ページ非表示中も通知のたびに無駄な再構築を行っていた漏れの回帰テスト。
+- **TC-PLC-01〜03**: `StorageChangedMessage` の受信が `IsActive` ライフサイクル規律に従う。一時停止中（`Pause()` 後）の `ProfileViewModel` はメッセージを無視し（他画面の表示中に DB 読み取り・サムネイル復号を行わない）、再開後（`Resume()` 後）は `ProfileFiles` を `AppSession.PendingProfileImageIds` に合わせて再構築する（TC-PLC-01 の対照）、`Dispose()` 後はそもそも受信しない（`UnregisterAll`）。ハンドラーに `IsActive` ガードがなく、ページ非表示中も通知のたびに無駄な再構築を行っていた漏れの回帰テスト。
 
 ### RestoreHelperTests
 
 - **Rev.22 の対象**: 保管庫候補走査、`AuthenticateBackupNkdbAsync` バックアップ本人確認ゲート、`ValidateBackupFilesAsync`/`HasExistingLocalData`（Rev.22 で分離した事前検証・第1ガード発火条件）、全体上書きコピー、復元後の Windows Hello 無効化。
-- **Rev.23 の回帰**: WALモードのバックアップファイルを素の `Mode=ReadOnly` で開くとバックアップ元フォルダに `-wal`/`-shm` が残留する不具合。`immutable=1` URIパラメータで修正。
-- **Rev.24**: `archived_*` 退避フォルダの無条件3世代ローテーション（4件目以降が存在する状態からのリストアで最新3件のみ残ることを検証）。
-- **フォルダ名のカルチャ非依存**: `archived_yyyyMMdd_HHmmss` のタイムスタンプが ar-SA・th-TH・fa-IR でも西暦になる。既定の暦が西暦でない環境で、作成直後の退避フォルダが最古と判定され3世代ローテーションで削除されていた不具合の回帰テスト。
+- **Rev.23 の回帰**: WALモードのバックアップファイルを素の `Mode=ReadOnly` で開くとバックアップ元フォルダーに `-wal`/`-shm` が残留する不具合。`immutable=1` URIパラメーターで修正。
+- **Rev.24**: `archived_*` 退避フォルダーの無条件3世代ローテーション（4件目以降が存在する状態からのリストアで最新3件のみ残ることを検証）。
+- **フォルダー名のカルチャ非依存**: `archived_yyyyMMdd_HHmmss` のタイムスタンプが ar-SA・th-TH・fa-IR でも西暦になる。既定の暦が西暦でない環境で、作成直後の退避フォルダーが最古と判定され3世代ローテーションで削除されていた不具合の回帰テスト。
 
 ### SecretsViewModelTests
 
@@ -215,7 +216,7 @@ ID 列の `—` は、そのクラスにケース ID を割り当てていない
 
 ### TotpCalculatorBoundaryTests
 
-- **TC-TOT-01〜28**: Base32 デコード境界値・TOTP生成・URIパーサを RFC 4226/4648 準拠テストベクタで検証する。
+- **TC-TOT-01〜28**: Base32 デコード境界値・TOTP生成・URIパーサーを RFC 4226/4648 準拠テストベクタで検証する。
 - **TC-TOT-29〜36**（8桁・SHA256・Period 完全対応の追加分）: otpauth:// の `algorithm=` パース、SHA1/SHA256/SHA512 のコード差異、Pack/TryUnpack/TryUnpackUtf8 ペイロード往復。TC-TOT-31 は、未対応の `algorithm`（MD5・SHA224・SHA-1・空）を SHA1 へ戻さず、URI 全体を拒否することを確認する。
 - **TC-TOT-37〜39**: `FormatCodeForDisplay` の表示専用桁区切り（6桁→"123 456"、8桁→"1234 5678"、それ以外の桁数はそのまま）。
 - **TC-TOT-40〜41**: TryUnpack/TryUnpackUtf8 が余剰な5番目のフィールドを含むペイロードを、Algorithm に取り込まず確実に拒否する。

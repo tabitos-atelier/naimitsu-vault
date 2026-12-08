@@ -44,6 +44,11 @@ public sealed class AuditWiringTests
     // parameter - the code is a hardcoded constant inside that method, never passed at the call site.
     private const string AuthFailedSinkCall = "LogAuthFailedAsync(";
 
+    // AuthFailedBeforeUnlock is the same kind of exception: the pre-unlock failure count is written by
+    // a dedicated sink (FlushPreAuthFailuresAsync) that hardcodes the code, so the call site is what
+    // proves the event is wired.
+    private const string AuthFailedBeforeUnlockSinkCall = "auditLog.FlushPreAuthFailuresAsync(";
+
     [Fact]
     public void AllAuditEventCodes_HaveACallSite()
     {
@@ -75,6 +80,8 @@ public sealed class AuditWiringTests
                 wired.Add(m.Groups[1].Value);
             if (text.Contains(AuthFailedSinkCall, StringComparison.Ordinal))
                 wired.Add(nameof(AuditEventCode.AuthFailed));
+            if (text.Contains(AuthFailedBeforeUnlockSinkCall, StringComparison.Ordinal))
+                wired.Add(nameof(AuditEventCode.AuthFailedBeforeUnlock));
         }
 
         return wired;

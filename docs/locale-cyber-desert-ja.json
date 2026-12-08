@@ -1,7 +1,7 @@
 {
   "locale": "ja",
   "displayName": "電脳砂漠",
-  "localeVersion": 3,
+  "localeVersion": 4,
   "messages": {
     "Common": {
       "#01-01: 共通操作": {
@@ -79,7 +79,7 @@
         "AddDateField": "刻の枠を設ける",
         "ClearExpiry": "魔力の寿命を取り払う",
         "ExpiryAlarmNotice": "{0} 日前に砂漠の風が警告を届ける。",
-        "OpenInBrowser": "水晶玉（ブラウザ）で覗く",
+        "OpenInBrowser": "水晶玉（ブラウザー）で覗く",
         "DeleteConfirm": "忘却の確認",
         "AttachedFiles": "添えられた収蔵品",
         "AttachedFileQuarantined": "呪いの気配（改ざんまたは損傷の疑い）を感知した。この収蔵品の姿は映せぬ。",
@@ -130,7 +130,7 @@
       "#01-12: システムエラー": {
         "WarningUnifiedDbIntegrityIssue": "知恵の泉の構造に歪みを検知した",
         "WarningVersionMismatch": "理の不一致",
-        "ErrorBrowserOpenFailed": "水晶玉（ブラウザ）を起動できなかった: {0}",
+        "ErrorBrowserOpenFailed": "水晶玉（ブラウザー）を起動できなかった: {0}",
         "ErrorCaptureFailed": "幻影の写し取りに失敗した。",
         "ErrorDecryptionFailed": "暗号化された収蔵品の封印を破れなかった。",
         "ErrorFileDataNotFound": "収蔵品の実体が存在しない。",
@@ -138,7 +138,7 @@
         "ErrorPartialLoadText": "全{1}件中{0}件の羊皮紙が風化していたため、系譜に姿を現さなかった。",
         "ErrorLockBlockedRunningTask": "儀式が終わるまで宝物庫は封印できない。",
         "ErrorWriteAccessDenied": "その地には書き込みの権限がない。別の地を選べ。",
-        "ErrorInvalidEncoding": "文字の刻印が UTF-8 として正しくない。エディタで書き記す際は UTF-8 を選べ。"
+        "ErrorInvalidEncoding": "文字の刻印が UTF-8 として正しくない。エディターで書き記す際は UTF-8 を選べ。"
       },
       "#01-13: 共通ショートカット・その他": {
         "BrowseFolder": "記憶を託す地を探す",
@@ -306,7 +306,7 @@
       }
     },
     "Viewer": {
-      "#09: ファイルビューワ": {
+      "#09: ファイルビューアー": {
         "Main": "鑑定眼",
         "CertSectionHeader": "通行証の刻印",
         "CertIssuer": "発行を許しき者",
@@ -422,6 +422,7 @@
       "#13-02: イベント概要テンプレート": {
         "AddFileLink": "収蔵品「{0}」と縁を結んだ",
         "AuthenticationFailed": "解呪に失敗した",
+        "AuthenticationFailedBeforeUnlock": "封印を解く前の解呪に失敗した（どの宝物庫かは見定められない）",
         "AuthenticationSuccess": "解呪に成功した",
         "AutoPurgeExpiredFile": "魔力切れにより収蔵品を自動風化させた（{0}件）",
         "AutoPurgeExpiredSecret": "魔力切れによる自動風化",

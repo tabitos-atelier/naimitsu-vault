@@ -213,11 +213,14 @@ public partial class AuthService(
 
         logger.LogInformation("Starting to acquire K_shared via Windows Hello.");
 
+        // Only RetriesExhausted counts as a failed authentication here. A cancel by the user and the
+        // environment states (no device, device busy, disabled by policy, not set up, Hello unavailable
+        // or the prompt failing to open) are not attempts by anyone, so they leave no AuthFailed entry -
+        // a user who just closed the Hello prompt must not find "authentication failed" in the audit log.
         var availability = await _helloAdapter.CheckAvailabilityAsync();
         if (availability != UserConsentVerifierAvailability.Available)
         {
             logger.LogWarning("Windows Hello is not available on this device.");
-            await TryLogAuthFailedAsync();
             return [];
         }
 
@@ -226,13 +229,13 @@ public partial class AuthService(
         catch (Exception ex)
         {
             logger.LogError("An exception occurred while invoking the Windows Hello prompt. [{ExType}]", ex.GetType().Name);
-            await TryLogAuthFailedAsync();
             return [];
         }
         if (result != UserConsentVerificationResult.Verified)
         {
-            logger.LogWarning("Windows Hello authentication was canceled or failed.");
-            await TryLogAuthFailedAsync();
+            logger.LogWarning("Windows Hello verification did not succeed. Result={Result}", result);
+            if (result == UserConsentVerificationResult.RetriesExhausted)
+                await TryLogAuthFailedAsync();
             return [];
         }
 
@@ -459,16 +462,9 @@ public partial class AuthService(
             // Write the auto-recovery audit log entry (at the end, after success, once the DEK is confirmed)
             await WriteAutoRecoveryAuditLogAsync();
 
-            // If the app last exited from the lock screen, write that exit's automatic backup result now
-            // (same as the password path in EnterVaultCoreAsync)
-            try
-            {
-                await auditLog.FlushPendingBackupAuditAsync(session.GetKey(), dataDir);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning("FlushPendingBackupAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
-            }
+            // Write the audit entries held back while no DEK was available - before AuthSucceeded below,
+            // so that failed attempts made before this unlock are listed ahead of the success.
+            await FlushPendingAuditAfterEntryAsync(dbNumber, dataDir);
 
             logger.LogInformation("Entered Vault {N} via Windows Hello.", dbNumber);
             await TryLogAuthSucceededAsync();
@@ -1309,42 +1305,8 @@ public partial class AuthService(
             session.IsReadOnlyRestricted = true;
             logger.LogInformation("EAC: Restore succeeded. Vault={Path}", foundPath);
 
-            // Write-back: flush the pre-auth failure count to the vault DB
-            if (session.FailedLoginAttempts > 0)
-            {
-                try
-                {
-                    await auditLog.FlushPreAuthFailuresAsync(session.FailedLoginAttempts);
-                    session.FailedLoginAttempts = 0;
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning("FlushPreAuthFailures failed (non-fatal). [{ExType}]", ex.GetType().Name);
-                }
-            }
-
-            // If there are pending RestoreExecuted entries targeting this vault, flush them
-            if (session.DisplayedVaultNumber.HasValue)
-            {
-                try
-                {
-                    await auditLog.FlushPendingRestoreAuditAsync(session.GetKey(), session.DisplayedVaultNumber.Value, dataDir);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning("FlushPendingRestoreAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
-                }
-            }
-
-            // If the app last exited from the lock screen, write that exit's automatic backup result now
-            try
-            {
-                await auditLog.FlushPendingBackupAuditAsync(session.GetKey(), dataDir);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning("FlushPendingBackupAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
-            }
+            // Write the audit entries held back while no DEK was available
+            await FlushPendingAuditAfterEntryAsync(session.DisplayedVaultNumber, dataDir);
 
             // Clear the auto-recovery/unrecoverable flags since this went through the recovery path
             session.UnifiedDbAutoRecovered      = false;

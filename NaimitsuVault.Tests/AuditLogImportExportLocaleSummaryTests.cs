@@ -26,7 +26,7 @@ public sealed class AuditLogImportExportLocaleSummaryTests
         var repo    = new AuditLogRepository(db.Factory);
         var secrets = new SecretRepository(db.Factory);
         var files   = new StoredFileRepository(db.Factory, crypto, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoredFileRepository>.Instance);
-        var service = new AuditLogService(repo, crypto, session, secrets, files);
+        var service = new AuditLogService(repo, crypto, secrets, files);
         return (db, session, service);
     }
 

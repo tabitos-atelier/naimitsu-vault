@@ -155,21 +155,25 @@ public sealed class WindowsHelloStateTransitionTests
     }
 
     // ── TC-WH-07 ─────────────────────────────────────────────────────────
+    // Every non-Verified result returns no vaults. Only RetriesExhausted counts as a failed
+    // authentication (pre-unlock, recorded later as AuthFailedBeforeUnlock): a cancel by the user and
+    // the environment states are not attempts by anyone, so they must not leave an "authentication
+    // failed" entry behind (2026-10-24).
 
     public static IEnumerable<object[]> NonVerifiedVariants()
     {
-        yield return [UserConsentVerificationResult.Canceled];
-        yield return [UserConsentVerificationResult.RetriesExhausted];
-        yield return [UserConsentVerificationResult.DisabledByPolicy];
-        yield return [UserConsentVerificationResult.NotConfiguredForUser];
-        yield return [UserConsentVerificationResult.DeviceNotPresent];
-        yield return [UserConsentVerificationResult.DeviceBusy];
+        yield return [UserConsentVerificationResult.Canceled, 0];
+        yield return [UserConsentVerificationResult.RetriesExhausted, 1];
+        yield return [UserConsentVerificationResult.DisabledByPolicy, 0];
+        yield return [UserConsentVerificationResult.NotConfiguredForUser, 0];
+        yield return [UserConsentVerificationResult.DeviceNotPresent, 0];
+        yield return [UserConsentVerificationResult.DeviceBusy, 0];
     }
 
     [Theory]
     [MemberData(nameof(NonVerifiedVariants))]
     public async Task UnlockHello_AllNonVerifiedVariants_Parameterized_ReturnFalse(
-        UserConsentVerificationResult variant)
+        UserConsentVerificationResult variant, int expectedFailureCount)
     {
         var (unifiedDb, session, auth, adapter, _) = CreateAuth();
         using (unifiedDb)
@@ -178,6 +182,7 @@ public sealed class WindowsHelloStateTransitionTests
             var result = await auth.AcquireKSharedWithHelloAsync();
             Assert.Empty(result);
             Assert.False(session.HasKShared);
+            Assert.Equal(expectedFailureCount, session.FailedLoginAttempts);
         }
     }
 
@@ -200,6 +205,7 @@ public sealed class WindowsHelloStateTransitionTests
 
             Assert.Null(ex);
             Assert.False(session.HasKShared);
+            Assert.Equal(0, session.FailedLoginAttempts); // an environment state, not a failed attempt
         }
     }
 
@@ -217,6 +223,7 @@ public sealed class WindowsHelloStateTransitionTests
 
             Assert.Null(ex); // no exception leak
             Assert.False(session.HasKShared);
+            Assert.Equal(0, session.FailedLoginAttempts); // the prompt failed to open: not a failed attempt
         }
     }
 

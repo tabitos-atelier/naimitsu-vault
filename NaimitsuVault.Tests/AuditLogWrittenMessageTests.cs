@@ -37,7 +37,7 @@ public sealed class AuditLogWrittenMessageTests : IDisposable
     }
 
     private AuditLogService MakeService()
-        => new(new AuditLogRepository(_db.Factory), _crypto, _session,
+        => new(new AuditLogRepository(_db.Factory), _crypto,
             new SecretRepository(_db.Factory),
             new StoredFileRepository(_db.Factory, _crypto, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoredFileRepository>.Instance));
 
@@ -95,7 +95,7 @@ public sealed class AuditLogWrittenMessageTests : IDisposable
         {
             var service = MakeService();
 
-            await service.FlushPreAuthFailuresAsync(0, TestContext.Current.CancellationToken);
+            await service.FlushPreAuthFailuresAsync(0, vaultIdentified: false, TestContext.Current.CancellationToken);
 
             Assert.Empty(received);
         }
@@ -112,10 +112,10 @@ public sealed class AuditLogWrittenMessageTests : IDisposable
             _session.SetKey(new byte[32]);
 
             // 3 rows written, but only one notification - listeners only care that logs now exist.
-            await service.FlushPreAuthFailuresAsync(3, TestContext.Current.CancellationToken);
+            await service.FlushPreAuthFailuresAsync(3, vaultIdentified: false, TestContext.Current.CancellationToken);
 
             var msg = Assert.Single(received);
-            Assert.Equal(AuditEventCode.AuthFailed, msg.Code);
+            Assert.Equal(AuditEventCode.AuthFailedBeforeUnlock, msg.Code);
         }
         finally { WeakReferenceMessenger.Default.UnregisterAll(recipient); }
     }

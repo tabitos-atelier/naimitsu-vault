@@ -71,7 +71,12 @@ public interface IAuditLogService
     /// Writes the authentication-failure count accumulated in memory before unlock back to the vault DB.
     /// Call right after vault entry completes (while the DEK is available).
     /// </summary>
-    Task FlushPreAuthFailuresAsync(int count, CancellationToken ct = default);
+    /// <param name="vaultIdentified">
+    /// True when only one vault is registered, so the failed attempts can only have targeted the vault
+    /// just entered: they are written as AuthFailed. Otherwise the target cannot be known and they are
+    /// written as AuthFailedBeforeUnlock.
+    /// </param>
+    Task FlushPreAuthFailuresAsync(int count, bool vaultIdentified, CancellationToken ct = default);
 
     /// <summary>
     /// In case a restore ran while no vault DEK was available, writes back the pending

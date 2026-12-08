@@ -323,39 +323,8 @@ public partial class AuthService
             logger.LogWarning("Retroactive KSharedEac write failed (non-fatal). [{ExType}]", ex.GetType().Name);
         }
 
-        // ── Flush the pre-auth failure count to the vault DB ──────────────────────
-        if (session.FailedLoginAttempts > 0)
-        {
-            try
-            {
-                await auditLog.FlushPreAuthFailuresAsync(session.FailedLoginAttempts);
-                session.FailedLoginAttempts = 0;
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning("FlushPreAuthFailures failed (non-fatal). [{ExType}]", ex.GetType().Name);
-            }
-        }
-
-        // If there are pending RestoreExecuted entries targeting this vault, flush them
-        try
-        {
-            await auditLog.FlushPendingRestoreAuditAsync(session.GetKey(), dbNumber, dataDir);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning("FlushPendingRestoreAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
-        }
-
-        // If the app last exited from the lock screen, write that exit's automatic backup result now
-        try
-        {
-            await auditLog.FlushPendingBackupAuditAsync(session.GetKey(), dataDir);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning("FlushPendingBackupAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
-        }
+        // ── Write the audit entries held back while no DEK was available ──────────
+        await FlushPendingAuditAfterEntryAsync(dbNumber, dataDir);
 
         // Update LastAccessedAt
         registry.LastAccessedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -378,6 +347,73 @@ public partial class AuthService
     {
         if (!session.HasKShared) return null;
         return DecryptVaultPayloadWithKey(encryptedPayload, session.GetKShared().Span);
+    }
+
+    /// <summary>
+    /// True when exactly one vault is registered in the unified DB. On a read failure returns false,
+    /// so the failures are written as "vault cannot be identified" rather than wrongly attributed.
+    /// </summary>
+    private async Task<bool> IsSingleVaultRegisteredAsync()
+    {
+        try
+        {
+            await using var udb = await unifiedFactory.CreateDbContextAsync();
+            return await udb.VaultRegistries.CountAsync() == 1;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("Could not count registered vaults. [{ExType}]", ex.GetType().Name);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the audit entries that had to be held back while no DEK was available: the pre-auth
+    /// failure count, a pending RestoreExecuted for this vault, and the automatic backup result of an
+    /// exit taken while locked. Must be called by EVERY vault entry path (password, Windows Hello,
+    /// emergency access code) right after the DEK is set - writing these separately per path once left
+    /// the Windows Hello path without the first two, so failed password attempts before a Hello unlock
+    /// were silently lost at the next lock. A new entry path must call this too.
+    /// Each write is independent and non-fatal: a failed audit write never fails the unlock.
+    /// </summary>
+    /// <param name="dbNumber">The vault just entered; null skips only the per-vault restore entry.</param>
+    private async Task FlushPendingAuditAfterEntryAsync(int? dbNumber, string dataDir)
+    {
+        if (session.FailedLoginAttempts > 0)
+        {
+            try
+            {
+                // A lock-screen failure can only be tied to a vault when there is just one. The count
+                // cannot change between the failure and this unlock (vaults are added only while unlocked).
+                await auditLog.FlushPreAuthFailuresAsync(session.FailedLoginAttempts, await IsSingleVaultRegisteredAsync());
+                session.FailedLoginAttempts = 0;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("FlushPreAuthFailures failed (non-fatal). [{ExType}]", ex.GetType().Name);
+            }
+        }
+
+        if (dbNumber.HasValue)
+        {
+            try
+            {
+                await auditLog.FlushPendingRestoreAuditAsync(session.GetKey(), dbNumber.Value, dataDir);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("FlushPendingRestoreAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
+            }
+        }
+
+        try
+        {
+            await auditLog.FlushPendingBackupAuditAsync(session.GetKey(), dataDir);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("FlushPendingBackupAudit failed (non-fatal). [{ExType}]", ex.GetType().Name);
+        }
     }
 
     /// <summary>

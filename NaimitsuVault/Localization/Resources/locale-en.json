@@ -1,7 +1,7 @@
 {
   "locale": "en",
   "displayName": "English",
-  "localeVersion": 3,
+  "localeVersion": 4,
   "messages": {
     "Common": {
       "#01-01: Common Actions": {
@@ -422,6 +422,7 @@
       "#13-02: Event Summary Templates": {
         "AddFileLink": "File \"{0}\" added",
         "AuthenticationFailed": "Authentication failed",
+        "AuthenticationFailedBeforeUnlock": "Authentication failed before unlock (the vault cannot be identified)",
         "AuthenticationSuccess": "Authentication succeeded",
         "AutoPurgeExpiredFile": "Automatically deleted {0} expired attached file(s)",
         "AutoPurgeExpiredSecret": "Automatically deleted due to expiry",

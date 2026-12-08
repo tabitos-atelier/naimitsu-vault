@@ -53,7 +53,7 @@
 {
   "locale": "ja",
   "displayName": "あなたのテーマ名",
-  "localeVersion": 3,
+  "localeVersion": 4,
   "messages": {
     "Common": {
       "#01-01: 共通操作": {

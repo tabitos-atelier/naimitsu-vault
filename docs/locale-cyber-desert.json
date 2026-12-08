@@ -1,7 +1,7 @@
 {
   "locale": "en",
   "displayName": "Cyber Desert",
-  "localeVersion": 3,
+  "localeVersion": 4,
   "messages": {
     "Common": {
       "#01-01: Common Actions": {
@@ -422,6 +422,7 @@
       "#13-02: Event Summary Templates": {
         "AddFileLink": "Bound exhibit \"{0}\"",
         "AuthenticationFailed": "Dispel failed",
+        "AuthenticationFailedBeforeUnlock": "Dispel failed before the seal was broken (the treasury cannot be discerned)",
         "AuthenticationSuccess": "Dispel succeeded",
         "AutoPurgeExpiredFile": "Weathered away {0} expired exhibit(s) by magic expiry",
         "AutoPurgeExpiredSecret": "Weathered away by magic expiry",

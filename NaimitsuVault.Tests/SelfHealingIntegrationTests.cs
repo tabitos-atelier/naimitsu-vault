@@ -400,7 +400,7 @@ internal sealed class SelfHealingAuditSpy : IAuditLogService
     public Task PurgeOldLogsAsync(DekScope? purgeLogDek = null, CancellationToken ct = default)
         => Task.CompletedTask;
 
-    public Task FlushPreAuthFailuresAsync(int count, CancellationToken ct = default)
+    public Task FlushPreAuthFailuresAsync(int count, bool vaultIdentified, CancellationToken ct = default)
         => Task.CompletedTask;
 
     public Task FlushPendingRestoreAuditAsync(DekScope dek, int currentDbNumber, string dataDir, CancellationToken ct = default)

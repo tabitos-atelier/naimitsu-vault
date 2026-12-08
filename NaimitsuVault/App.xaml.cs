@@ -194,6 +194,19 @@ public partial class App : Application
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(nint hWnd, int nCmdShow);
 
+    // Used to show a re-lock's UnlockWindow behind the foreground application without activating it.
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+    private const uint SWP_NOSIZE     = 0x0001;
+    private const uint SWP_NOMOVE     = 0x0002;
+    private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_SHOWWINDOW = 0x0040;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
+    private const int  GWL_EXSTYLE   = -20;
+    private const nint WS_EX_TOPMOST = 0x00000008;
+
     // WinUI 3's OnLaunched must be async void (a constraint of the override signature).
     // Because it's async void, an exception thrown synchronously before the first await never
     // reaches UnhandledException, but wrapping the entire method in try-catch makes this a non-issue in practice.
@@ -364,7 +377,49 @@ public partial class App : Application
         }
     }
 
-    private async Task<bool> ShowUnlockWindowAsync(IAuthService auth, bool isSetup, bool showCloseConfirm = false, string? dbBackupFileName = null)
+    /// <summary>How a re-lock's UnlockWindow first appears.</summary>
+    private enum UnlockWindowPresentation
+    {
+        /// <summary>Shown and brought to the foreground (startup, or the user was working in the app).</summary>
+        Activate,
+        /// <summary>Shown minimized on the taskbar without taking the foreground.</summary>
+        MinimizedNoActivate,
+        /// <summary>Shown restored, placed just behind the foreground app's window, without taking the foreground.</summary>
+        BehindForeground,
+        /// <summary>Not shown; the tray icon or a second launch brings it up via TrayIcon_Selected/BringToFront.</summary>
+        Hidden,
+    }
+
+    /// <summary>
+    /// Decides how the re-lock's UnlockWindow should appear, from ShellWindow's state just before the lock.
+    /// Must be called before CloseAllViewers() so a viewer the user is working in still counts as the foreground.
+    /// A lock that fires while the app sits minimized or in the tray (e.g. auto-lock) must not pop the
+    /// password prompt in front of whatever the user is doing in another application.
+    /// </summary>
+    private static UnlockWindowPresentation DecideRelockPresentation(Window? shell)
+    {
+        if (shell == null) return UnlockWindowPresentation.Activate;
+
+        // Any window of this process in the foreground (ShellWindow, a viewer, a dialog) means the
+        // user is in the app right now, e.g. an explicit Ctrl+L from a viewer while ShellWindow is minimized.
+        var foreground = Win32InputSender.GetForegroundWindow();
+        if (foreground != 0)
+        {
+            Win32InputSender.GetWindowThreadProcessId(foreground, out uint foregroundPid);
+            if (foregroundPid == (uint)Environment.ProcessId) return UnlockWindowPresentation.Activate;
+        }
+
+        // ShellWindow is hidden only when it was minimized with "hide from taskbar when minimized" on.
+        if (!shell.AppWindow.IsVisible) return UnlockWindowPresentation.Hidden;
+        if (shell.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized })
+            return UnlockWindowPresentation.MinimizedNoActivate;
+        // Visible but behind another application's window: keep it behind that window.
+        return foreground != 0 ? UnlockWindowPresentation.BehindForeground : UnlockWindowPresentation.Activate;
+    }
+
+    private async Task<bool> ShowUnlockWindowAsync(
+        IAuthService auth, bool isSetup, bool showCloseConfirm = false, string? dbBackupFileName = null,
+        UnlockWindowPresentation presentation = UnlockWindowPresentation.Activate)
     {
         var unlockVm = new UnlockViewModel(
             auth, isSetup, Services.GetRequiredService<AppSession>(), Services.GetRequiredService<ILogger<UnlockViewModel>>());
@@ -407,7 +462,42 @@ public partial class App : Application
             tcs.TrySetResult(false);
             if (_unlockCompletionSource == tcs) _unlockCompletionSource = null;
         };
-        unlockWindow.Activate();
+        switch (presentation)
+        {
+            case UnlockWindowPresentation.MinimizedNoActivate:
+                // Clicking the taskbar button restores and activates it through the OS as usual.
+                ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(unlockWindow), 7 /* SW_SHOWMINNOACTIVE */);
+                break;
+            case UnlockWindowPresentation.BehindForeground:
+            {
+                // Re-read the foreground here: the lock awaited in between, and the user may have switched apps.
+                var unlockHwnd = WinRT.Interop.WindowNative.GetWindowHandle(unlockWindow);
+                var foreground = Win32InputSender.GetForegroundWindow();
+                bool foregroundIsOurs = false;
+                if (foreground != 0)
+                {
+                    Win32InputSender.GetWindowThreadProcessId(foreground, out uint foregroundPid);
+                    foregroundIsOurs = foregroundPid == (uint)Environment.ProcessId;
+                }
+                // Inserting after a topmost window would make UnlockWindow topmost too; HWND_TOP (0) instead
+                // puts it at the top of the non-topmost band, which is still behind that window.
+                nint insertAfter = (GetWindowLongPtr(foreground, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ? 0 : foreground;
+                if (foreground == 0 || foregroundIsOurs
+                    || !SetWindowPos(unlockHwnd, insertAfter, 0, 0, 0, 0,
+                                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW))
+                {
+                    unlockWindow.Activate();
+                }
+                break;
+            }
+            case UnlockWindowPresentation.Hidden:
+                // Left unshown on purpose; the tray icon is created at startup and stays until exit.
+                Logger.LogInformation("UnlockWindow kept hidden because ShellWindow was in the tray at lock time.");
+                break;
+            default:
+                unlockWindow.Activate();
+                break;
+        }
 
         return await tcs.Task;
     }
@@ -543,6 +633,9 @@ public partial class App : Application
     {
         Logger.LogInformation("Executing lock");
 
+        // Captured first: the steps below close the viewers and ShellWindow, which would hide the state.
+        var unlockPresentation = DecideRelockPresentation(_shellWindow);
+
         Services.GetRequiredService<IdleTimeoutService>().Stop();
         Services.GetRequiredService<IWindowService>().CloseAllViewers();
         // Deliberately close any open page-owned ContentDialog (e.g. SecretDraftCompareContent/
@@ -614,7 +707,7 @@ public partial class App : Application
             var auth = Services.GetRequiredService<IAuthService>();
             bool isSetup = await auth.IsSetupRequiredAsync();
 
-            bool success = await ShowUnlockWindowAsync(auth, isSetup, showCloseConfirm: true);
+            bool success = await ShowUnlockWindowAsync(auth, isSetup, showCloseConfirm: true, presentation: unlockPresentation);
             if (success)
             {
                 Logger.LogInformation("Re-authentication complete. Checking schema migration.");
